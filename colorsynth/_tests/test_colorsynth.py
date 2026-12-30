@@ -471,6 +471,42 @@ def test_colorbar_shape(
         assert np.all(np.isfinite(RGB))
 
 
+@pytest.mark.parametrize("unit", [1, u.photon])
+@pytest.mark.parametrize(
+    argnames="kwargs",
+    argvalues=[
+        dict(),
+        dict(spd_min=20, spd_max=100),
+        dict(spd_min=30, spd_max=90),
+        dict(spd_min=20, spd_max=100, spd_norm=np.sqrt),
+    ],
+)
+def test_colorbar_intensity_bounds(
+    unit: int | u.UnitBase,
+    kwargs: dict,
+):
+    """
+    The intensity of the colorbar must span `spd_min` to `spd_max`,
+    instead of starting at zero.
+    """
+    spd = np.linspace(20, 100, num=5)[:, np.newaxis] * np.ones(11) * unit
+    wavelength = np.linspace(400, 700, num=11) * u.nm
+
+    spd_min = kwargs.get("spd_min", 20) * unit
+    spd_max = kwargs.get("spd_max", 100) * unit
+    if "spd_min" in kwargs:
+        kwargs = kwargs | dict(spd_min=spd_min, spd_max=spd_max)
+
+    intensity, _, _ = colorsynth.colorbar(
+        spd=spd,
+        wavelength=wavelength,
+        **kwargs,
+    )
+
+    assert np.allclose(intensity[0], spd_min)
+    assert np.allclose(intensity[~0], spd_max)
+
+
 def test_colorbar_duplicate_wavelength():
     """
     A repeated wavelength must give the same colorbar as a wavelength grid
