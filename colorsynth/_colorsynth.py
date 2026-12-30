@@ -1194,6 +1194,10 @@ def colorbar(
         subok=True,
     )
 
+    # The minimum of each wavelength, which maps to zero in the normalized
+    # spectrum, so that only one wavelength contributes to each color.
+    background = spd_min_
+
     spd_min_ = np.nanmin(spd_min_, axis=axis, keepdims=True)
     spd_max_ = np.nanmax(spd_max_, axis=axis, keepdims=True)
 
@@ -1219,10 +1223,13 @@ def colorbar(
     index = np.arange(shape[axis_]).reshape(shape_index)
     index2 = np.swapaxes(index[np.newaxis, np.newaxis], 0, axis_)
 
-    cbar = np.zeros(shape_cbar)
-    cbar[np.broadcast_to(index == index2, shape_cbar)] = 1
-    cbar = cbar * intensity + spd_min_
     intensity = intensity + spd_min_
+
+    cbar = np.where(
+        np.broadcast_to(index == index2, shape_cbar),
+        intensity,
+        background,
+    )
 
     spd_, wavelength_ = transform_spd_wavelength(cbar, wavelength_)
 

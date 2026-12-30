@@ -507,6 +507,55 @@ def test_colorbar_intensity_bounds(
     assert np.allclose(intensity[~0], spd_max)
 
 
+@pytest.mark.parametrize("unit", [1, u.photon])
+@pytest.mark.parametrize("axis", [0, -1])
+def test_colorbar_background(
+    unit: int | u.UnitBase,
+    axis: int,
+):
+    """
+    Each color must be the color of a spectrum where every wavelength except
+    one is at its own minimum, even if the minimum varies with wavelength.
+    """
+    num_wavelength = 11
+    wavelength = np.linspace(400, 700, num=num_wavelength) * u.nm
+    scale = np.linspace(1, 3, num=num_wavelength)
+    spd = np.linspace(20, 100, num=5)[:, np.newaxis] * scale * unit
+    spd_min = spd.min(axis=0)
+    spd_max = spd.max(axis=0)
+
+    if axis == 0:
+        intensity, _, RGB = colorsynth.colorbar(
+            spd=spd.T,
+            wavelength=wavelength[:, np.newaxis],
+            axis=axis,
+        )
+    else:
+        intensity, _, RGB = colorsynth.colorbar(
+            spd=spd,
+            wavelength=wavelength,
+            axis=axis,
+        )
+
+    lit = np.eye(num_wavelength, dtype=bool)
+    spectra = np.where(lit, intensity[..., np.newaxis], spd_min)
+    spectra = (spectra - spd_min) / (spd_max - spd_min)
+
+    wavelength_min = colorsynth.wavelength_visible_min
+    wavelength_max = colorsynth.wavelength_visible_max
+    x = (wavelength - wavelength[0]) / (wavelength[~0] - wavelength[0])
+    wavelength_visible = wavelength_min + x * (wavelength_max - wavelength_min)
+
+    XYZ = colorsynth.XYZcie1931_from_spd(
+        spd=spectra * colorsynth.d65_standard_illuminant(wavelength_visible),
+        wavelength=wavelength_visible,
+        axis=-1,
+    )
+    RGB_expected = np.clip(np.asarray(colorsynth.sRGB(XYZ, axis=-1)), 0, 1)
+
+    assert np.allclose(RGB, RGB_expected)
+
+
 def test_colorbar_duplicate_wavelength():
     """
     A repeated wavelength must give the same colorbar as a wavelength grid
