@@ -1222,6 +1222,7 @@ def colorbar(
     cbar = np.zeros(shape_cbar)
     cbar[np.broadcast_to(index == index2, shape_cbar)] = 1
     cbar = cbar * intensity + spd_min_
+    intensity = intensity + spd_min_
 
     spd_, wavelength_ = transform_spd_wavelength(cbar, wavelength_)
 
