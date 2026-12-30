@@ -540,6 +540,7 @@ def test_colorbar_background(
     lit = np.eye(num_wavelength, dtype=bool)
     spectra = np.where(lit, intensity[..., np.newaxis], spd_min)
     spectra = (spectra - spd_min) / (spd_max - spd_min)
+    spectra = np.maximum(spectra, 0)
 
     wavelength_min = colorsynth.wavelength_visible_min
     wavelength_max = colorsynth.wavelength_visible_max
@@ -554,6 +555,42 @@ def test_colorbar_background(
     RGB_expected = np.clip(np.asarray(colorsynth.sRGB(XYZ, axis=-1)), 0, 1)
 
     assert np.allclose(RGB, RGB_expected)
+
+
+@pytest.mark.parametrize("unit", [1, u.photon])
+@pytest.mark.parametrize("spd_norm", [None, np.sqrt])
+@pytest.mark.parametrize("is_reversed", [False, True])
+def test_colorbar_below_minimum(
+    unit: int | u.UnitBase,
+    spd_norm: None | Callable,
+    is_reversed: bool,
+):
+    """
+    Intensities below the minimum of a wavelength must be black,
+    including when the limits are reversed.
+    """
+    wavelength = np.linspace(400, 700, num=11) * u.nm
+    scale = np.linspace(1, 10, num=11)
+    spd = np.linspace(20, 100, num=5)[:, np.newaxis] * scale * unit
+    spd_min = spd.min(axis=0)
+    spd_max = spd.max(axis=0)
+    if is_reversed:
+        spd_min, spd_max = spd_max, spd_min
+
+    intensity, _, RGB = colorsynth.colorbar(
+        spd=spd,
+        wavelength=wavelength,
+        spd_min=spd_min,
+        spd_max=spd_max,
+        spd_norm=spd_norm,
+    )
+
+    below = intensity > spd_min if is_reversed else intensity < spd_min
+
+    assert np.any(below)
+    assert np.all(np.isfinite(RGB))
+    assert np.all(RGB[below] == 0)
+    assert np.any(RGB[~below] > 0)
 
 
 def test_colorbar_duplicate_wavelength():

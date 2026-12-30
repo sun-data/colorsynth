@@ -1198,6 +1198,9 @@ def colorbar(
     # spectrum, so that only one wavelength contributes to each color.
     background = spd_min_
 
+    # If the limits are reversed, "below the minimum" means a larger value.
+    is_reversed = spd_max_ < spd_min_
+
     spd_min_ = np.nanmin(spd_min_, axis=axis, keepdims=True)
     spd_max_ = np.nanmax(spd_max_, axis=axis, keepdims=True)
 
@@ -1225,9 +1228,17 @@ def colorbar(
 
     intensity = intensity + spd_min_
 
+    # Intensities below the minimum of the current wavelength are black,
+    # since a negative spectrum would give a spurious complementary color.
+    foreground = np.where(
+        is_reversed,
+        np.minimum(intensity, background),
+        np.maximum(intensity, background),
+    )
+
     cbar = np.where(
         np.broadcast_to(index == index2, shape_cbar),
-        intensity,
+        foreground,
         background,
     )
 
